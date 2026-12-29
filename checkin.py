@@ -255,9 +255,9 @@ def main(argv: list[str] | None = None) -> int:
         log(f"鉴权异常: {e}")
         return EXIT_AUTH
 
-    nick = user.get("nickname") or user.get("email") or user.get("id") or "?"
+    # 隐藏用户身份信息，避免在公开日志中泄露隐私
     log(
-        f"已登录: {nick} | 流量 {format_bytes(user.get('traffic_bytes'))} | "
+        f"已登录 | 流量 {format_bytes(user.get('traffic_bytes'))} | "
         f"今日已签到={user.get('is_check_in')}"
     )
     save_tokens(TOKENS_PATH, client.tokens)
