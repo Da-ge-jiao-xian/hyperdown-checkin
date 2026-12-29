@@ -107,7 +107,7 @@ class HyperdownClient:
                     raise
                 last_error = e
                 print(
-                    f"网络中断，重试 {attempt}/{attempts}: {e.message}",
+                    f"网络中断，重试 {attempt}/{attempts}",
                     file=sys.stderr,
                 )
                 delay = self.retry_backoff_s * (2 ** (attempt - 1))
