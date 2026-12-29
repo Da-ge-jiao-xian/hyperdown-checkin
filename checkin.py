@@ -50,6 +50,22 @@ EXIT_CHECKIN = 3
 EXIT_NETWORK = 4
 
 
+# 公开日志只记录已知错误码和 HTTP 状态，避免输出原始响应。
+_PUBLIC_CODES = {
+    "network_error", "invalid_json", "http_error", "config_error",
+    "no_refresh_token", "secure_request_invalid", "secure_request_required",
+    "secure_request_expired", "secure_request_replayed",
+}
+
+
+def public_error(e: APIError) -> str:
+    code = e.code if e.code in _PUBLIC_CODES else "unknown_error"
+    status = e.status
+    if type(status) is int and 100 <= status <= 599:
+        return f"[{code}] [HTTP {status}]"
+    return f"[{code}]"
+
+
 def log(msg: str) -> None:
     LOG_DIR.mkdir(parents=True, exist_ok=True)
     ts = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
@@ -155,8 +171,7 @@ def ensure_auth(client: HyperdownClient, email: str, password: str) -> dict[str,
             save_tokens(TOKENS_PATH, client.tokens)
             return client.me()
         except APIError as e:
-            #log(f"refresh 失败 ({e.code}): {e.message}，改为密码登录…")
-            log("刷新失败，改为密码登录…")
+            log(f"刷新失败，改为密码登录… {public_error(e)}")
     if not email or not password:
         raise APIError("config_error", "需要 email/password 或有效 tokens.json")
     log("正在登录…")
@@ -180,16 +195,13 @@ def do_checkin(client: HyperdownClient, user: dict[str, Any]) -> int:
         result = client.check_in()
     except APIError as e:
         if e.code == "network_error":
-            #log(f"网络错误: {e.message}")
-            log("网络错误，请检查网络连接")
+            log(f"网络错误，请检查网络连接 {public_error(e)}")
             return EXIT_NETWORK
         # Idempotent: server says already done
         if e.code in ("already_checked_in", "already_check_in", "checked_in"):
-            #log(f"服务端确认今日已签到: {e.message}")
             log("服务端确认今日已签到")
             return EXIT_OK
-        #log(f"签到失败: [{e.code}] {e.message}")
-        log("签到失败")
+        log(f"签到失败 {public_error(e)}")
         if e.code in (
             "secure_request_invalid",
             "secure_request_required",
@@ -228,10 +240,10 @@ def main(argv: list[str] | None = None) -> int:
     try:
         cfg = load_config(args.config)
     except FileNotFoundError as e:
-        print(e, file=sys.stderr)
+        print("找不到配置文件，请检查环境变量或文件路径", file=sys.stderr)
         return EXIT_CONFIG
     except Exception as e:
-        print(f"读取配置失败: {e}", file=sys.stderr)
+        print("读取配置失败，请检查配置文件格式", file=sys.stderr)
         return EXIT_CONFIG
 
     email = str(cfg.get("email") or "").strip()
@@ -251,14 +263,11 @@ def main(argv: list[str] | None = None) -> int:
         user = ensure_auth(client, email, password)
     except APIError as e:
         if e.code == "network_error":
-            #log(f"网络错误: {e.message}")
-            log("网络错误，请检查网络连接")
+            log(f"网络错误，请检查网络连接 {public_error(e)}")
             return EXIT_NETWORK
-        #log(f"鉴权失败: [{e.code}] {e.message}")
-        log("鉴权失败，请检查账号密码")
+        log(f"鉴权失败 {public_error(e)}")
         return EXIT_AUTH
     except Exception as e:
-        #log(f"鉴权异常: {e}")
         log("鉴权异常")
         return EXIT_AUTH
 
@@ -279,11 +288,9 @@ def main(argv: list[str] | None = None) -> int:
         return do_checkin(client, user)
     except APIError as e:
         if e.code == "network_error":
-            #log(f"网络错误: {e.message}")
-            log("网络错误，请检查网络连接")
+            log(f"网络错误，请检查网络连接 {public_error(e)}")
             return EXIT_NETWORK
-        #log(f"签到错误: [{e.code}] {e.message}")
-        log("签到错误")
+        log(f"签到错误 {public_error(e)}")
         return EXIT_CHECKIN
 
 
