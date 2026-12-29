@@ -155,7 +155,8 @@ def ensure_auth(client: HyperdownClient, email: str, password: str) -> dict[str,
             save_tokens(TOKENS_PATH, client.tokens)
             return client.me()
         except APIError as e:
-            log(f"refresh 失败 ({e.code}): {e.message}，改为密码登录…")
+            #log(f"refresh 失败 ({e.code}): {e.message}，改为密码登录…")
+            log("刷新失败，改为密码登录…")
     if not email or not password:
         raise APIError("config_error", "需要 email/password 或有效 tokens.json")
     log("正在登录…")
@@ -179,13 +180,16 @@ def do_checkin(client: HyperdownClient, user: dict[str, Any]) -> int:
         result = client.check_in()
     except APIError as e:
         if e.code == "network_error":
-            log(f"网络错误: {e.message}")
+            #log(f"网络错误: {e.message}")
+            log("网络错误，请检查网络连接")
             return EXIT_NETWORK
         # Idempotent: server says already done
         if e.code in ("already_checked_in", "already_check_in", "checked_in"):
-            log(f"服务端确认今日已签到: {e.message}")
+            #log(f"服务端确认今日已签到: {e.message}")
+            log("服务端确认今日已签到")
             return EXIT_OK
-        log(f"签到失败: [{e.code}] {e.message}")
+        #log(f"签到失败: [{e.code}] {e.message}")
+        log("签到失败")
         if e.code in (
             "secure_request_invalid",
             "secure_request_required",
@@ -247,12 +251,15 @@ def main(argv: list[str] | None = None) -> int:
         user = ensure_auth(client, email, password)
     except APIError as e:
         if e.code == "network_error":
-            log(f"网络错误: {e.message}")
+            #log(f"网络错误: {e.message}")
+            log("网络错误，请检查网络连接")
             return EXIT_NETWORK
-        log(f"鉴权失败: [{e.code}] {e.message}")
+        #log(f"鉴权失败: [{e.code}] {e.message}")
+        log("鉴权失败，请检查账号密码")
         return EXIT_AUTH
     except Exception as e:
-        log(f"鉴权异常: {e}")
+        #log(f"鉴权异常: {e}")
+        log("鉴权异常")
         return EXIT_AUTH
 
     # 隐藏用户身份信息，避免在公开日志中泄露隐私
@@ -272,9 +279,11 @@ def main(argv: list[str] | None = None) -> int:
         return do_checkin(client, user)
     except APIError as e:
         if e.code == "network_error":
-            log(f"网络错误: {e.message}")
+            #log(f"网络错误: {e.message}")
+            log("网络错误，请检查网络连接")
             return EXIT_NETWORK
-        log(f"签到错误: [{e.code}] {e.message}")
+        #log(f"签到错误: [{e.code}] {e.message}")
+        log("签到错误")
         return EXIT_CHECKIN
 
 
